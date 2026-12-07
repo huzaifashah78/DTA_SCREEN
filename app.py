@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import pickle
+import re
 from typing import Any, Optional
 
 import numpy as np
@@ -20,7 +21,7 @@ from sanitize import compute_medchem_profile, sanitize_ligand, validate_protein_
 from train_eval import METRICS_PATH, MODEL_PATH, TRAIN_FPS_PATH, compute_max_tanimoto
 from visualizer_3d import build_protein_view, fetch_alphafold_pdb
 
-st.set_page_config(page_title="DTA-Screen", layout="wide")
+st.set_page_config(page_title="MolMate", layout="wide")
 
 st.markdown(
     """
@@ -38,8 +39,8 @@ st.markdown(
     header[data-testid="stHeader"] {background: transparent;}
 
     .stApp {
-        background-color: #0b0e14;
-        color: #f1f5f9;
+        background-color: #0a0f1a;
+        color: #f8fafc;
     }
     .block-container {
         max-width: 1180px;
@@ -58,8 +59,8 @@ st.markdown(
         width: 28px;
         height: 28px;
         border-radius: 6px;
-        background: #14e8c4;
-        color: #06211c;
+        background: #3b82f6;
+        color: #ffffff;
         font-weight: 700;
         font-size: 0.9rem;
         display: inline-flex;
@@ -77,7 +78,7 @@ st.markdown(
         font-family: 'IBM Plex Mono', monospace;
         font-size: 0.72rem;
         letter-spacing: 0.08em;
-        color: #14e8c4;
+        color: #3b82f6;
         margin: 0.9rem 0 0.3rem 0;
     }
     .hero-kicker span {
@@ -102,45 +103,45 @@ st.markdown(
 
     /* Bordered cards */
     [data-testid="stVerticalBlockBorderWrapper"] {
-        background-color: #131720;
-        border: 1px solid #1e2533 !important;
+        background-color: #111827;
+        border: 1px solid #1f2937 !important;
         border-radius: 10px !important;
         padding: 0.25rem;
     }
 
     /* Primary & secondary buttons */
     div.stButton > button[kind="primary"] {
-        background-color: #14e8c4;
-        border-color: #14e8c4;
-        color: #06211c;
+        background-color: #3b82f6;
+        border-color: #3b82f6;
+        color: #ffffff;
         font-weight: 600;
         border-radius: 7px;
         height: 42px;
     }
     div.stButton > button[kind="primary"]:hover {
-        background-color: #0fd1b0;
-        border-color: #0fd1b0;
-        color: #06211c;
+        background-color: #2563eb;
+        border-color: #2563eb;
+        color: #ffffff;
     }
     div.stButton > button[kind="secondary"] {
-        background-color: #0f131a;
-        border: 1px solid #263042;
+        background-color: #0d1422;
+        border: 1px solid #2b3648;
         color: #e2e8f0;
         font-weight: 500;
         border-radius: 7px;
         height: 42px;
     }
     div.stButton > button[kind="secondary"]:hover {
-        border-color: #3b4a63;
-        background-color: #171d28;
+        border-color: #3b4d6b;
+        background-color: #182235;
     }
 
     /* 4-stat strip */
     .stat-strip {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        background: #131720;
-        border: 1px solid #1e2533;
+        background: #111827;
+        border: 1px solid #1f2937;
         border-radius: 10px;
         margin: 0.75rem 0;
         overflow: hidden;
@@ -148,7 +149,7 @@ st.markdown(
     .stat-cell {
         padding: 1rem 0.9rem;
         text-align: center;
-        border-right: 1px solid #1e2533;
+        border-right: 1px solid #1f2937;
     }
     .stat-cell:last-child {
         border-right: none;
@@ -157,7 +158,7 @@ st.markdown(
         font-family: 'IBM Plex Mono', monospace;
         font-size: 1.45rem;
         font-weight: 700;
-        color: #14e8c4;
+        color: #3b82f6;
         line-height: 1.2;
     }
     .stat-lbl {
@@ -168,8 +169,8 @@ st.markdown(
 
     /* Right column cards */
     .side-card {
-        background: #131720;
-        border: 1px solid #1e2533;
+        background: #111827;
+        border: 1px solid #1f2937;
         border-radius: 10px;
         padding: 1.1rem 1.15rem;
         margin-bottom: 0.9rem;
@@ -179,16 +180,16 @@ st.markdown(
         align-items: center;
         gap: 0.65rem;
         padding-bottom: 0.85rem;
-        border-bottom: 1px solid #1e2533;
+        border-bottom: 1px solid #1f2937;
         margin-bottom: 0.75rem;
     }
     .model-badge {
         width: 30px;
         height: 30px;
         border-radius: 6px;
-        background: #162231;
-        border: 1px solid #26384f;
-        color: #38bdf8;
+        background: #162238;
+        border: 1px solid #263b5e;
+        color: #60a5fa;
         font-family: 'IBM Plex Mono', monospace;
         font-size: 0.72rem;
         font-weight: 600;
@@ -259,7 +260,7 @@ st.markdown(
         min-height: 6px;
     }
     .dist-bar.active {
-        background: #14e8c4;
+        background: #3b82f6;
     }
     .dist-tick {
         font-family: 'IBM Plex Mono', monospace;
@@ -283,7 +284,7 @@ st.markdown(
         padding: 0.25rem 0.65rem;
         border-radius: 5px;
     }
-    .pill-strong { color: #14e8c4; background: rgba(20, 232, 196, 0.12); border: 1px solid rgba(20, 232, 196, 0.35); }
+    .pill-strong { color: #3b82f6; background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.35); }
     .pill-moderate { color: #fbbf24; background: rgba(251, 191, 36, 0.12); border: 1px solid rgba(251, 191, 36, 0.35); }
     .pill-weak { color: #fb7185; background: rgba(251, 113, 133, 0.12); border: 1px solid rgba(251, 113, 133, 0.35); }
 
@@ -297,7 +298,7 @@ st.markdown(
     /* Tabs matching dark slate + cyan accent */
     .stTabs [data-baseweb="tab-list"] {
         gap: 1.25rem;
-        border-bottom: 1px solid #1e2533;
+        border-bottom: 1px solid #1f2937;
         margin-bottom: 1rem;
     }
     .stTabs [data-baseweb="tab"] {
@@ -307,10 +308,44 @@ st.markdown(
         padding: 0.5rem 0.15rem;
     }
     .stTabs [aria-selected="true"] {
-        color: #14e8c4 !important;
+        color: #3b82f6 !important;
     }
     .stTabs [data-baseweb="tab-highlight"] {
-        background-color: #14e8c4 !important;
+        background-color: #3b82f6 !important;
+    }
+
+    /* Input blocks */
+    .input-block-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin-bottom: 0.45rem;
+    }
+    .input-block-title {
+        font-size: 0.92rem;
+        font-weight: 600;
+        color: #f8fafc;
+    }
+    .input-block-tag {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.7rem;
+        color: #64748b;
+    }
+    div[data-testid="stTextArea"] textarea {
+        background-color: #0a0f1a !important;
+        border: 1px solid #2b3648 !important;
+        border-radius: 7px !important;
+        color: #f8fafc !important;
+        font-family: 'IBM Plex Mono', ui-monospace, monospace !important;
+        font-size: 0.82rem !important;
+    }
+    div[data-testid="stTextArea"] textarea:focus {
+        border-color: #3b82f6 !important;
+        box-shadow: 0 0 0 1px #3b82f6 !important;
+    }
+    div[data-testid="stTextArea"] textarea::placeholder {
+        color: #64748b !important;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
     }
     </style>
     """,
@@ -474,7 +509,7 @@ def render_reference_cards(metrics: dict[str, Any]) -> None:
             <div class="model-sub" style="margin-bottom:0.7rem;line-height:1.45;color:#94a3b8;">
                 Measures how tightly a drug attaches to a target protein. <b>Kd</b> is the concentration needed to bind half the target—lower Kd means a smaller dose works. <b>pKd</b> flips this to a log scale where <b>higher = stronger</b>.
             </div>
-            <div class="kv-row"><span class="kv-k">Strong (Ideal)</span><span class="kv-v" style="color:#14e8c4;">pKd 7.0–11.0 (&lt; 100 nM)</span></div>
+            <div class="kv-row"><span class="kv-k">Strong (Ideal)</span><span class="kv-v" style="color:#3b82f6;">pKd 7.0–11.0 (&lt; 100 nM)</span></div>
             <div class="kv-row"><span class="kv-k">Moderate</span><span class="kv-v" style="color:#fbbf24;">pKd 6.0–7.0 (100–1k nM)</span></div>
             <div class="kv-row"><span class="kv-k">Weak (Poor)</span><span class="kv-v" style="color:#fb7185;">pKd &lt; 6.0 (&gt; 1,000 nM)</span></div>
         </div>
@@ -483,7 +518,7 @@ def render_reference_cards(metrics: dict[str, Any]) -> None:
             <div class="model-sub" style="margin-bottom:0.7rem;line-height:1.45;color:#94a3b8;">
                 Shows how similar this drug is to molecules the model studied during training (Tanimoto score from 0.00 = unseen chemistry to 1.00 = exact match).
             </div>
-            <div class="kv-row"><span class="kv-k">In-Domain (Reliable)</span><span class="kv-v" style="color:#14e8c4;">0.30 – 1.00</span></div>
+            <div class="kv-row"><span class="kv-k">In-Domain (Reliable)</span><span class="kv-v" style="color:#3b82f6;">0.30 – 1.00</span></div>
             <div class="kv-row"><span class="kv-k">Out-of-Domain (Caution)</span><span class="kv-v" style="color:#fb7185;">0.00 – 0.29</span></div>
         </div>
         <div class="side-card">
@@ -491,7 +526,7 @@ def render_reference_cards(metrics: dict[str, Any]) -> None:
             <div class="model-sub" style="margin-bottom:0.7rem;line-height:1.45;color:#94a3b8;">
                 Measures ranking accuracy—how often the model correctly ranks a stronger-binding drug above a weaker one across unseen test pairs.
             </div>
-            <div class="kv-row"><span class="kv-k">Ideal / Strong</span><span class="kv-v" style="color:#14e8c4;">0.75 – 1.00 (1.00 perfect)</span></div>
+            <div class="kv-row"><span class="kv-k">Ideal / Strong</span><span class="kv-v" style="color:#3b82f6;">0.75 – 1.00 (1.00 perfect)</span></div>
             <div class="kv-row"><span class="kv-k">Good (Current)</span><span class="kv-v" style="color:#fbbf24;">0.70 – 0.74 ({ci_str})</span></div>
             <div class="kv-row"><span class="kv-k">Poor / Random</span><span class="kv-v" style="color:#fb7185;">0.50 (coin flip)</span></div>
         </div>
@@ -500,7 +535,7 @@ def render_reference_cards(metrics: dict[str, Any]) -> None:
             <div class="model-sub" style="margin-bottom:0.7rem;line-height:1.45;color:#94a3b8;">
                 Root Mean Square Error—the average prediction error in pKd units on unseen pairs. Lower is better; 0.756 means predictions are typically within ~0.76 pKd units.
             </div>
-            <div class="kv-row"><span class="kv-k">Ideal / Tight</span><span class="kv-v" style="color:#14e8c4;">0.00 – 0.60 (0.00 perfect)</span></div>
+            <div class="kv-row"><span class="kv-k">Ideal / Tight</span><span class="kv-v" style="color:#3b82f6;">0.00 – 0.60 (0.00 perfect)</span></div>
             <div class="kv-row"><span class="kv-k">Good (Current)</span><span class="kv-v" style="color:#fbbf24;">0.61 – 0.85 ({rmse_str})</span></div>
             <div class="kv-row"><span class="kv-k">Poor / Noisy</span><span class="kv-v" style="color:#fb7185;">&gt; 1.00 (&gt; 10&times; Kd error)</span></div>
         </div>
@@ -515,7 +550,7 @@ def render_more_info(metrics: dict[str, Any]) -> None:
         st.markdown(
             """
             <div class="side-card" style="height:100%;">
-                <div class="model-name" style="margin-bottom:0.5rem;color:#14e8c4;">1. Ligand Analytics</div>
+                <div class="model-name" style="margin-bottom:0.5rem;color:#3b82f6;">1. Ligand Analytics</div>
                 <div class="kv-row"><span class="kv-k">Standardization</span><span class="kv-v">MolStandardize</span></div>
                 <div class="kv-row"><span class="kv-k">Descriptors</span><span class="kv-v">Ro5, QED, TPSA</span></div>
                 <div class="kv-row"><span class="kv-k">Alerts</span><span class="kv-v">PAINS filter</span></div>
@@ -528,7 +563,7 @@ def render_more_info(metrics: dict[str, Any]) -> None:
         st.markdown(
             """
             <div class="side-card" style="height:100%;">
-                <div class="model-name" style="margin-bottom:0.5rem;color:#14e8c4;">2. Target Analytics</div>
+                <div class="model-name" style="margin-bottom:0.5rem;color:#3b82f6;">2. Target Analytics</div>
                 <div class="kv-row"><span class="kv-k">Sequence</span><span class="kv-v">UniProtKB FASTA</span></div>
                 <div class="kv-row"><span class="kv-k">Embeddings</span><span class="kv-v">ESM-2 (320-D)</span></div>
                 <div class="kv-row"><span class="kv-k">3D Structure</span><span class="kv-v">AlphaFold DB</span></div>
@@ -541,7 +576,7 @@ def render_more_info(metrics: dict[str, Any]) -> None:
         st.markdown(
             """
             <div class="side-card" style="height:100%;">
-                <div class="model-name" style="margin-bottom:0.5rem;color:#14e8c4;">3. Interaction & Screening</div>
+                <div class="model-name" style="margin-bottom:0.5rem;color:#3b82f6;">3. Interaction & Screening</div>
                 <div class="kv-row"><span class="kv-k">Predictor</span><span class="kv-v">XGBRegressor</span></div>
                 <div class="kv-row"><span class="kv-k">Output</span><span class="kv-v">pKd &amp; Kd (nM)</span></div>
                 <div class="kv-row"><span class="kv-k">Domain check</span><span class="kv-v">Max Tanimoto</span></div>
@@ -557,7 +592,7 @@ def render_more_info(metrics: dict[str, Any]) -> None:
             """
             <div class="side-card">
                 <div class="model-name" style="margin-bottom:0.5rem;">Binding Strength Thresholds</div>
-                <div class="kv-row"><span class="kv-k">Strong binding</span><span class="kv-v" style="color:#14e8c4;">Kd &lt; 100 nM (pKd &gt; 7.0)</span></div>
+                <div class="kv-row"><span class="kv-k">Strong binding</span><span class="kv-v" style="color:#3b82f6;">Kd &lt; 100 nM (pKd &gt; 7.0)</span></div>
                 <div class="kv-row"><span class="kv-k">Moderate binding</span><span class="kv-v" style="color:#fbbf24;">100–1,000 nM (6.0–7.0)</span></div>
                 <div class="kv-row"><span class="kv-k">Weak binding</span><span class="kv-v" style="color:#fb7185;">Kd &gt; 1,000 nM (pKd &lt; 6.0)</span></div>
             </div>
@@ -642,22 +677,21 @@ def main() -> None:
     nav_left, nav_right = st.columns([3, 1.2])
     with nav_left:
         st.markdown(
-            '<div class="nav-brand"><div class="nav-logo">D</div><span class="nav-name">DTA-Screen</span></div>',
+            '<div class="nav-brand"><div class="nav-logo">M</div><span class="nav-name">MolMate</span></div>',
             unsafe_allow_html=True,
         )
     with nav_right:
         mode_choice = st.segmented_control(
             "Mode",
-            options=["Beginner", "Pro"],
-            default="Beginner",
+            options=["Single", "Batch"],
+            default="Single",
             label_visibility="collapsed",
         )
-    is_pro = mode_choice == "Pro"
 
     # --- HERO ---
     st.markdown(
         '<div class="hero-kicker">BIOINFORMATICS <span>· Binding prediction</span></div>'
-        '<h1 class="hero-title">Drug-Target Affinity</h1>'
+        '<h1 class="hero-title">MolMate</h1>'
         '<p class="hero-sub">Predict binding affinity (pKd) of any drug compound against reviewed human protein targets.</p>',
         unsafe_allow_html=True,
     )
@@ -668,30 +702,27 @@ def main() -> None:
         render_more_info(metrics)
 
     with tab_predict:
-        if is_pro:
-            page = st.radio(
-                "View",
-                ["Single prediction", "Batch CSV"],
-                horizontal=True,
-                label_visibility="collapsed",
-            )
-            if page == "Batch CSV":
-                render_batch_screening(model, featurizer)
-                return
+        if mode_choice == "Batch":
+            render_batch_screening(model, featurizer)
+            return
 
         # --- FILTER CATALOG ---
-        lig_pool = ligands_db if is_pro else ([x for x in ligands_db if x.get("category") == "Beginner"] or ligands_db)
-        prot_pool = proteins_db if is_pro else ([x for x in proteins_db if x.get("category") == "Beginner"] or proteins_db)
+        lig_pool = ligands_db
+        prot_pool = proteins_db
 
         lig_map = {item["name"]: item for item in lig_pool}
         prot_map = {f"{item['name']} ({item['uniprot']})": item for item in prot_pool}
         lig_names = list(lig_map.keys())
         prot_names = list(prot_map.keys())
 
-        if "lig_idx" not in st.session_state or st.session_state.lig_idx >= len(lig_names):
-            st.session_state.lig_idx = 0
-        if "prot_idx" not in st.session_state or st.session_state.prot_idx >= len(prot_names):
-            st.session_state.prot_idx = 0
+        if "lig_idx" not in st.session_state or (
+            st.session_state.lig_idx is not None and st.session_state.lig_idx >= len(lig_names)
+        ):
+            st.session_state.lig_idx = None
+        if "prot_idx" not in st.session_state or (
+            st.session_state.prot_idx is not None and st.session_state.prot_idx >= len(prot_names)
+        ):
+            st.session_state.prot_idx = None
         if "run_now" not in st.session_state:
             st.session_state.run_now = False
 
@@ -699,41 +730,86 @@ def main() -> None:
         main_col, side_col = st.columns([2.35, 1.05], gap="medium")
 
         with main_col:
-            with st.container(border=True):
-                c1, c2 = st.columns(2)
-                with c1:
-                    chosen_lig = st.selectbox("Drug", lig_names, index=st.session_state.lig_idx)
-                    st.session_state.lig_idx = lig_names.index(chosen_lig)
-                    raw_smiles = lig_map[chosen_lig]["smiles"]
+            c1, c2 = st.columns(2, gap="medium")
+            with c1:
+                with st.container(border=True):
+                    st.markdown(
+                        '<div class="input-block-head">'
+                        '<span class="input-block-title">Drug</span>'
+                        '<span class="input-block-tag">SMILES</span>'
+                        '</div>',
+                        unsafe_allow_html=True,
+                    )
+                    chosen_lig = st.selectbox(
+                        "Drug",
+                        lig_names,
+                        index=st.session_state.lig_idx,
+                        placeholder="Select a sample drug (optional)",
+                        label_visibility="collapsed",
+                    )
+                    st.session_state.lig_idx = lig_names.index(chosen_lig) if chosen_lig is not None else None
+                    custom_smiles = st.text_area(
+                        "Custom drug SMILES",
+                        placeholder="Type or paste the drug here",
+                        height=84,
+                        key="custom_smiles_input",
+                        label_visibility="collapsed",
+                    )
+                    use_custom_smiles = bool(custom_smiles.strip())
+                    raw_smiles = custom_smiles.strip() if use_custom_smiles else (
+                        lig_map[chosen_lig]["smiles"] if chosen_lig else ""
+                    )
 
-                with c2:
-                    chosen_prot = st.selectbox("Target protein", prot_names, index=st.session_state.prot_idx)
-                    st.session_state.prot_idx = prot_names.index(chosen_prot)
-                    uniprot_id = prot_map[chosen_prot]["uniprot"]
+            with c2:
+                with st.container(border=True):
+                    st.markdown(
+                        '<div class="input-block-head">'
+                        '<span class="input-block-title">Protein</span>'
+                        '<span class="input-block-tag">FASTA / Sequence</span>'
+                        '</div>',
+                        unsafe_allow_html=True,
+                    )
+                    chosen_prot = st.selectbox(
+                        "Target protein",
+                        prot_names,
+                        index=st.session_state.prot_idx,
+                        placeholder="Select a sample protein (optional)",
+                        label_visibility="collapsed",
+                    )
+                    st.session_state.prot_idx = prot_names.index(chosen_prot) if chosen_prot is not None else None
+                    uniprot_id = prot_map[chosen_prot]["uniprot"] if chosen_prot else ""
+                    custom_prot = st.text_area(
+                        "Custom protein sequence",
+                        placeholder="Type or paste the protein here",
+                        height=84,
+                        key="custom_prot_input",
+                        label_visibility="collapsed",
+                    )
+                    custom_prot_clean = custom_prot.strip()
+                    is_uniprot_input = bool(
+                        re.fullmatch(r"[A-Za-z][A-Za-z0-9]{5,9}", custom_prot_clean)
+                        and any(ch.isdigit() for ch in custom_prot_clean)
+                    )
+                    if is_uniprot_input:
+                        uniprot_id = custom_prot_clean.upper()
+                    use_fasta = bool(custom_prot_clean) and not is_uniprot_input
+                    raw_seq = custom_prot if use_fasta else ""
 
-                raw_seq = ""
-                use_fasta = False
-                if is_pro:
-                    with st.expander("Custom SMILES / FASTA"):
-                        raw_smiles = st.text_input("SMILES", value=raw_smiles)
-                        custom_prot = st.text_area("Raw FASTA (overrides dropdown)", height=72)
-                        if custom_prot.strip():
-                            raw_seq = custom_prot
-                            use_fasta = True
-
-                btn_predict, btn_random = st.columns([2.2, 1])
-                with btn_predict:
-                    clicked_predict = st.button("Predict binding", type="primary", use_container_width=True)
-                with btn_random:
-                    if st.button("Random", use_container_width=True):
-                        rl, rp = sample_random_pair(ligands_db, proteins_db, is_pro)
-                        if rl["name"] in lig_map:
-                            st.session_state.lig_idx = lig_names.index(rl["name"])
-                        pl = f"{rp['name']} ({rp['uniprot']})"
-                        if pl in prot_map:
-                            st.session_state.prot_idx = prot_names.index(pl)
-                        st.session_state.run_now = True
-                        st.rerun()
+            btn_predict, btn_random = st.columns([2.2, 1])
+            with btn_predict:
+                clicked_predict = st.button("Predict binding", type="primary", use_container_width=True)
+            with btn_random:
+                if st.button("Random", use_container_width=True):
+                    rl, rp = sample_random_pair(ligands_db, proteins_db, True)
+                    if rl["name"] in lig_map:
+                        st.session_state.lig_idx = lig_names.index(rl["name"])
+                    pl = f"{rp['name']} ({rp['uniprot']})"
+                    if pl in prot_map:
+                        st.session_state.prot_idx = prot_names.index(pl)
+                    st.session_state["custom_smiles_input"] = ""
+                    st.session_state["custom_prot_input"] = ""
+                    st.session_state.run_now = True
+                    st.rerun()
 
             should_run = clicked_predict or st.session_state.run_now
             st.session_state.run_now = False
@@ -741,6 +817,10 @@ def main() -> None:
             if should_run:
                 if model is None:
                     st.error("Model not found. Run `python train_eval.py` first")
+                elif not raw_smiles:
+                    st.error("Select a sample drug or type/paste a SMILES string")
+                elif not use_fasta and not uniprot_id:
+                    st.error("Select a sample protein or type/paste a protein sequence")
                 else:
                     canon_smiles, mol = sanitize_ligand(raw_smiles)
                     if mol is None or canon_smiles is None:
@@ -764,12 +844,8 @@ def main() -> None:
                                 max_tan, domain = compute_max_tanimoto(mol, train_fps)
                                 medchem = compute_medchem_profile(mol)
 
-                                lig_display = (
-                                    "Custom SMILES"
-                                    if (is_pro and raw_smiles != lig_map[chosen_lig]["smiles"])
-                                    else chosen_lig
-                                )
-                                prot_display = "Custom FASTA" if use_fasta else chosen_prot
+                                lig_display = "Custom SMILES" if use_custom_smiles else chosen_lig
+                                prot_display = "Custom FASTA" if use_fasta else (uniprot_id if is_uniprot_input else chosen_prot)
                                 kd_str = f"{kd_nm:,.1f} nM" if kd_nm < 100 else f"{kd_nm:,.0f} nM"
 
                                 st.session_state.recent_predictions.insert(
@@ -813,26 +889,25 @@ def main() -> None:
                                         else:
                                             st.info("3D structure unavailable for custom FASTA input")
 
-                                    if is_pro:
-                                        with st.expander("Technical details & MedChem"):
-                                            summary_df = pd.DataFrame(
-                                                [
-                                                    {
-                                                        "MW": round(medchem["mw"], 1),
-                                                        "cLogP": round(medchem["clogp"], 2),
-                                                        "HBD / HBA": f"{medchem['hbd']} / {medchem['hba']}",
-                                                        "TPSA": round(medchem["tpsa"], 1),
-                                                        "Ro5 violations": medchem["lipinski_violations"],
-                                                        "QED": round(medchem["qed"], 3),
-                                                        "PAINS": "Alert" if medchem["pains_alert"] else "Clear",
-                                                        "Max Tanimoto": round(max_tan, 2),
-                                                        "Domain": domain,
-                                                    }
-                                                ]
-                                            )
-                                            st.table(summary_df)
-                                            st.caption("Canonical SMILES")
-                                            st.code(canon_smiles, language=None)
+                                    with st.expander("Technical details & MedChem"):
+                                        summary_df = pd.DataFrame(
+                                            [
+                                                {
+                                                    "MW": round(medchem["mw"], 1),
+                                                    "cLogP": round(medchem["clogp"], 2),
+                                                    "HBD / HBA": f"{medchem['hbd']} / {medchem['hba']}",
+                                                    "TPSA": round(medchem["tpsa"], 1),
+                                                    "Ro5 violations": medchem["lipinski_violations"],
+                                                    "QED": round(medchem["qed"], 3),
+                                                    "PAINS": "Alert" if medchem["pains_alert"] else "Clear",
+                                                    "Max Tanimoto": round(max_tan, 2),
+                                                    "Domain": domain,
+                                                }
+                                            ]
+                                        )
+                                        st.table(summary_df)
+                                        st.caption("Canonical SMILES")
+                                        st.code(canon_smiles, language=None)
 
             # --- RECENT PREDICTIONS ---
             with st.container(border=True):

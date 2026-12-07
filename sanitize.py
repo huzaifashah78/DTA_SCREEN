@@ -144,6 +144,14 @@ def validate_protein_sequence(seq: str) -> tuple[bool, str, str]:
 
     invalid_chars = sorted(set(cleaned) - STANDARD_AMINO_ACIDS)
     if invalid_chars:
+        non_letter = [c for c in invalid_chars if not c.isalpha() and c != "*"]
+        if non_letter:
+            return (
+                False,
+                cleaned,
+                "Invalid protein sequence: contains non-amino-acid characters "
+                f"({', '.join(non_letter)}). Paste a FASTA/amino-acid sequence or a UniProt ID (e.g. P00519).",
+            )
         ambiguous_found = [c for c in invalid_chars if c in AMBIGUOUS_OR_STOP_RESIDUES]
         if ambiguous_found:
             return (
